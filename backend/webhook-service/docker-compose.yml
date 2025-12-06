@@ -1,0 +1,111 @@
+version: "3.8"
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: osdevin-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: osdevin
+      POSTGRES_PASSWORD: osdevin
+      POSTGRES_DB: osdevin
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    networks:
+      - osdevin-net
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: osdevin-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: osdevin
+      RABBITMQ_DEFAULT_PASS: osdevin
+    ports:
+      - "5672:5672"   # AMQP
+      - "15672:15672" # Management UI
+    networks:
+      - osdevin-net
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: osdevin-ollama
+    restart: unless-stopped
+    # Expose Ollama HTTP API
+    ports:
+      - "11434:11434"
+    volumes:
+      - ./data/ollama:/root/.ollama
+    environment:
+        # ✅ Ollama-level limits (explained below)
+      - OLLAMA_NUM_PARALLEL=1
+      - OLLAMA_MAX_LOADED_MODELS=1
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"   # at most 2 CPU cores
+          memory: 6g    # at most 6 GB RAM
+    networks:
+      - osdevin-net
+
+  #  Later we'll add these (once we have Dockerfiles / images):
+  #
+  # config-server:
+  #   build: ./backend/config-server
+  #   container_name: osdevin-config-server
+  #   depends_on:
+  #     - postgres
+  #   networks:
+  #     - osdevin-net
+  #
+  # registry-service:
+  #   build: ./backend/registry-service
+  #   container_name: osdevin-registry
+  #   depends_on:
+  #     - config-server
+  #   networks:
+  #     - osdevin-net
+  #
+  # core-service:
+  #   build: ./backend/core-service
+  #   container_name: osdevin-core
+  #   depends_on:
+  #     - registry-service
+  #     - rabbitmq
+  #     - postgres
+  #     - ollama
+  #   networks:
+  #     - osdevin-net
+  #
+  # sandbox-service:
+  #   build: ./backend/sandbox-service
+  #   container_name: osdevin-sandbox
+  #   depends_on:
+  #     - registry-service
+  #   networks:
+  #     - osdevin-net
+  #
+  # webhook-service:
+  #   build: ./backend/webhook-service
+  #   container_name: osdevin-webhook
+  #   depends_on:
+  #     - registry-service
+  #     - rabbitmq
+  #   networks:
+  #     - osdevin-net
+  #
+  # api-gateway-service:
+  #   build: ./backend/api-gateway-service
+  #   container_name: osdevin-gateway
+  #   depends_on:
+  #     - registry-service
+  #   ports:
+  #     - "8080:8080"
+  #   networks:
+  #     - osdevin-net
+
+networks:
+  osdevin-net:
+    driver: bridge
